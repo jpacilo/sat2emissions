@@ -1,0 +1,369 @@
+{
+  "variant": "oos_2020_corrected",
+  "n_windows": 120,
+  "intensity": {
+    "min": 0.8387471530507891,
+    "max": 1.0405447417973068,
+    "median": 0.8901313460683016
+  },
+  "window_abs_err_pct": {
+    "median": 25.875711103413824,
+    "p75": 44.68159162425559
+  },
+  "window_abs_err_pct_intensity_only": {
+    "median": 3.9373029576942447
+  },
+  "fleet_2020": {
+    "est_mt": 118.24932334496144,
+    "reported_mt": 106.27705654835273,
+    "err_pct": 11.265147140353573
+  },
+  "plant_abs_err_pct": {
+    "median": 43.43432633596358,
+    "max": 1117.1259941589572
+  },
+  "per_plant": [
+    {
+      "plant": "US-136",
+      "name": "Seminole (136)",
+      "windows": 8,
+      "t_per_mwh": 0.8911533897576853,
+      "cap_mw": 1429.2,
+      "est_mt": 3.391371275235845,
+      "reported_mt": 6.358564833306683,
+      "err_pct": -46.66451685022436
+    },
+    {
+      "plant": "US-2832",
+      "name": "Miami Fort Power Station",
+      "windows": 14,
+      "t_per_mwh": 0.8387471530507891,
+      "cap_mw": 1192.0,
+      "est_mt": 5.503877391524085,
+      "reported_mt": 6.339844526442828,
+      "err_pct": -13.185924850869958
+    },
+    {
+      "plant": "US-3118",
+      "name": "Conemaugh",
+      "windows": 10,
+      "t_per_mwh": 0.8800488227190256,
+      "cap_mw": 1872.0,
+      "est_mt": 6.789473058620909,
+      "reported_mt": 7.1218140058970105,
+      "err_pct": -4.666521015585583
+    },
+    {
+      "plant": "US-3122",
+      "name": "Homer City",
+      "windows": 2,
+      "t_per_mwh": 0.9214244344717893,
+      "cap_mw": 2012.0,
+      "est_mt": 6.530626490189407,
+      "reported_mt": 3.1644408974401523,
+      "err_pct": 106.37536619730525
+    },
+    {
+      "plant": "US-3136",
+      "name": "Keystone",
+      "windows": 13,
+      "t_per_mwh": 0.8804895233294007,
+      "cap_mw": 1872.0,
+      "est_mt": 5.343174724506681,
+      "reported_mt": 7.200846507093922,
+      "err_pct": -25.79796390267664
+    },
+    {
+      "plant": "US-3149",
+      "name": "Montour, LLC",
+      "windows": 2,
+      "t_per_mwh": 0.8646159380242728,
+      "cap_mw": 1624.5,
+      "est_mt": 2.236369547481045,
+      "reported_mt": 0.18374182773299427,
+      "err_pct": 1117.1259941589572
+    },
+    {
+      "plant": "US-3935",
+      "name": "John E Amos",
+      "windows": 5,
+      "t_per_mwh": 0.8891093023789179,
+      "cap_mw": 2932.6000000000004,
+      "est_mt": 7.973038286025241,
+      "reported_mt": 10.143901172186196,
+      "err_pct": -21.400670701655645
+    },
+    {
+      "plant": "US-3948",
+      "name": "Mitchell (WV)",
+      "windows": 3,
+      "t_per_mwh": 0.9199961255957226,
+      "cap_mw": 1632.6,
+      "est_mt": 6.182339384017319,
+      "reported_mt": 3.629310845631357,
+      "err_pct": 70.34471961692319
+    },
+    {
+      "plant": "US-6002",
+      "name": "James H Miller Jr",
+      "windows": 8,
+      "t_per_mwh": 0.9650541297512788,
+      "cap_mw": 2822.0,
+      "est_mt": 11.650836610959697,
+      "reported_mt": 17.097624816346272,
+      "err_pct": -31.856987528344554
+    },
+    {
+      "plant": "US-6009",
+      "name": "White Bluff",
+      "windows": 6,
+      "t_per_mwh": 1.0194425300077343,
+      "cap_mw": 1700.0,
+      "est_mt": 7.813298089508307,
+      "reported_mt": 4.376332132484944,
+      "err_pct": 78.53530886084292
+    },
+    {
+      "plant": "US-6166",
+      "name": "Rockport",
+      "windows": 6,
+      "t_per_mwh": 0.8741056596809584,
+      "cap_mw": 2600.0,
+      "est_mt": 9.265681967460393,
+      "reported_mt": 3.976663590001649,
+      "err_pct": 133.00140325565107
+    },
+    {
+      "plant": "US-6257",
+      "name": "Scherer",
+      "windows": 10,
+      "t_per_mwh": 1.0058649320424202,
+      "cap_mw": 3564.0,
+      "est_mt": 12.642400500568145,
+      "reported_mt": 6.808455825157366,
+      "err_pct": 85.6867522567195
+    },
+    {
+      "plant": "US-6264",
+      "name": "Mountaineer (1301)",
+      "windows": 7,
+      "t_per_mwh": 0.8573281471504662,
+      "cap_mw": 1300.0,
+      "est_mt": 6.985204684842978,
+      "reported_mt": 4.982167354696329,
+      "err_pct": 40.204135821702806
+    },
+    {
+      "plant": "US-6641",
+      "name": "Independence",
+      "windows": 4,
+      "t_per_mwh": 1.0405447417973068,
+      "cap_mw": 1700.0,
+      "est_mt": 7.166408707637027,
+      "reported_mt": 3.3463018136924667,
+      "err_pct": 114.15906593701047
+    },
+    {
+      "plant": "US-703",
+      "name": "Bowen",
+      "windows": 6,
+      "t_per_mwh": 0.9243894923689617,
+      "cap_mw": 3498.6000000000004,
+      "est_mt": 9.901149125171434,
+      "reported_mt": 7.871842370666925,
+      "err_pct": 25.77931136002385
+    },
+    {
+      "plant": "US-8102",
+      "name": "Gen J M Gavin",
+      "windows": 16,
+      "t_per_mwh": 0.8564664191606377,
+      "cap_mw": 2600.0,
+      "est_mt": 8.874073501212923,
+      "reported_mt": 13.675204029575644,
+      "err_pct": -35.108291751839445
+    }
+  ],
+  "crossfit": {
+    "variant": "crossfit",
+    "n_windows": 120,
+    "window_abs_err_pct": {
+      "median": 31.558541776930817,
+      "p75": 60.113324835155886
+    },
+    "window_abs_err_pct_intensity_only": {
+      "median": 3.9373029576942447
+    },
+    "fleet_2020": {
+      "est_mt": 132.33584858951082,
+      "reported_mt": 106.27705654835273,
+      "err_pct": 24.519677988355042
+    },
+    "plant_abs_err_pct": {
+      "median": 43.96683582675745,
+      "max": 3665.9634429972652
+    },
+    "per_plant": [
+      {
+        "plant": "US-136",
+        "name": "Seminole (136)",
+        "windows": 8,
+        "t_per_mwh": 0.8911533897576853,
+        "cap_mw": 1429.2,
+        "est_mt": 7.199366957711712,
+        "reported_mt": 6.358564833306683,
+        "err_pct": 13.223143058962613
+      },
+      {
+        "plant": "US-2832",
+        "name": "Miami Fort Power Station",
+        "windows": 14,
+        "t_per_mwh": 0.8387471530507891,
+        "cap_mw": 1192.0,
+        "est_mt": 4.805120491017448,
+        "reported_mt": 6.339844526442828,
+        "err_pct": -24.20759734760383
+      },
+      {
+        "plant": "US-3118",
+        "name": "Conemaugh",
+        "windows": 10,
+        "t_per_mwh": 0.8800488227190256,
+        "cap_mw": 1872.0,
+        "est_mt": 7.149554545942698,
+        "reported_mt": 7.1218140058970105,
+        "err_pct": 0.3895150873459793
+      },
+      {
+        "plant": "US-3122",
+        "name": "Homer City",
+        "windows": 2,
+        "t_per_mwh": 0.9214244344717893,
+        "cap_mw": 2012.0,
+        "est_mt": 9.107200355416122,
+        "reported_mt": 3.1644408974401523,
+        "err_pct": 187.79808663145883
+      },
+      {
+        "plant": "US-3136",
+        "name": "Keystone",
+        "windows": 13,
+        "t_per_mwh": 0.8804895233294007,
+        "cap_mw": 1872.0,
+        "est_mt": 4.5030293099184835,
+        "reported_mt": 7.200846507093922,
+        "err_pct": -37.465278485212544
+      },
+      {
+        "plant": "US-3149",
+        "name": "Montour, LLC",
+        "windows": 2,
+        "t_per_mwh": 0.8646159380242728,
+        "cap_mw": 1624.5,
+        "est_mt": 6.919650061919576,
+        "reported_mt": 0.18374182773299427,
+        "err_pct": 3665.9634429972652
+      },
+      {
+        "plant": "US-3935",
+        "name": "John E Amos",
+        "windows": 5,
+        "t_per_mwh": 0.8891093023789179,
+        "cap_mw": 2932.6000000000004,
+        "est_mt": 10.533748206049015,
+        "reported_mt": 10.143901172186196,
+        "err_pct": 3.8431667190503664
+      },
+      {
+        "plant": "US-3948",
+        "name": "Mitchell (WV)",
+        "windows": 3,
+        "t_per_mwh": 0.9199961255957226,
+        "cap_mw": 1632.6,
+        "est_mt": 6.338188779607716,
+        "reported_mt": 3.629310845631357,
+        "err_pct": 74.63890664634212
+      },
+      {
+        "plant": "US-6002",
+        "name": "James H Miller Jr",
+        "windows": 8,
+        "t_per_mwh": 0.9650541297512788,
+        "cap_mw": 2822.0,
+        "est_mt": 9.393491196900841,
+        "reported_mt": 17.097624816346272,
+        "err_pct": -45.05967175089639
+      },
+      {
+        "plant": "US-6009",
+        "name": "White Bluff",
+        "windows": 6,
+        "t_per_mwh": 1.0194425300077343,
+        "cap_mw": 1700.0,
+        "est_mt": 7.024655100263951,
+        "reported_mt": 4.376332132484944,
+        "err_pct": 60.51467045018936
+      },
+      {
+        "plant": "US-6166",
+        "name": "Rockport",
+        "windows": 6,
+        "t_per_mwh": 0.8741056596809584,
+        "cap_mw": 2600.0,
+        "est_mt": 11.099357260509398,
+        "reported_mt": 3.976663590001649,
+        "err_pct": 179.1123012873411
+      },
+      {
+        "plant": "US-6257",
+        "name": "Scherer",
+        "windows": 10,
+        "t_per_mwh": 1.0058649320424202,
+        "cap_mw": 3564.0,
+        "est_mt": 15.423067692730873,
+        "reported_mt": 6.808455825157366,
+        "err_pct": 126.52813044247658
+      },
+      {
+        "plant": "US-6264",
+        "name": "Mountaineer (1301)",
+        "windows": 7,
+        "t_per_mwh": 0.8573281471504662,
+        "cap_mw": 1300.0,
+        "est_mt": 6.405218042363756,
+        "reported_mt": 4.982167354696329,
+        "err_pct": 28.56288410958375
+      },
+      {
+        "plant": "US-6641",
+        "name": "Independence",
+        "windows": 4,
+        "t_per_mwh": 1.0405447417973068,
+        "cap_mw": 1700.0,
+        "est_mt": 6.744339424736269,
+        "reported_mt": 3.3463018136924667,
+        "err_pct": 101.54605891015696
+      },
+      {
+        "plant": "US-703",
+        "name": "Bowen",
+        "windows": 6,
+        "t_per_mwh": 0.9243894923689617,
+        "cap_mw": 3498.6000000000004,
+        "est_mt": 11.246816061000946,
+        "reported_mt": 7.871842370666925,
+        "err_pct": 42.873999902618515
+      },
+      {
+        "plant": "US-8102",
+        "name": "Gen J M Gavin",
+        "windows": 16,
+        "t_per_mwh": 0.8564664191606377,
+        "cap_mw": 2600.0,
+        "est_mt": 8.44304510342202,
+        "reported_mt": 13.675204029575644,
+        "err_pct": -38.26018913383614
+      }
+    ]
+  }
+}

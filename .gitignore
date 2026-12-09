@@ -1,0 +1,25 @@
+# environment / secrets
+.venv/
+.env
+.env.*
+!.env.example
+
+# original notebooks, third-party material and raw data (kept locally, never published)
+seed/
+
+# the original slide deck (kept locally; not part of the published repo)
+docs/deck.pdf
+
+# data & models (large; see data/README.md for provenance)
+data/raw/
+data/interim/
+models/
+
+# python / tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
+wandb/

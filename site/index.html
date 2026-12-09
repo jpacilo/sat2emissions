@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Estimating coal power plant CO₂ emissions from satellite imagery of cooling tower plumes</title>
+    <meta name="description" content="Can a coal plant's cooling-tower plume, seen by satellite, tell how hard the plant runs and how much CO₂ it emits? An academic study of the plume as a proxy for plant-level CO₂, read in Sentinel-2's visible and infrared bands: 156 towers in the US and Europe, a two-stage model, and US EPA records as ground truth." />
+    <meta name="author" content="Joshua Paolo Acilo" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Estimating coal power plant CO₂ emissions from satellite imagery of cooling tower plumes" />
+    <meta property="og:description" content="Sentinel-2 chips of cooling towers, a multitask ResNet-50, a 30-day aggregation model and EPA CAMPD ground truth, with an evaluation on unseen plants." />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath fill='%23898781' d='M9 28h12l-2-14c0-2 1-3 2-4H9c1 1 2 2 2 4z'/%3E%3Ccircle cx='12' cy='6' r='4' fill='%232a78d6'/%3E%3Ccircle cx='18' cy='5' r='3.2' fill='%232a78d6' opacity='.7'/%3E%3C/svg%3E" />
+    <script>
+        // Apply a saved theme before first paint to avoid a flash.
+        try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha384-n8MVd4RsNIU0tAv4ct0nTaAbDJwPJzDEaqSD1odI+WdtXRGWt2kTvGFasHpSy3SV" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.1/maplibre-gl.min.css" integrity="sha512-KIMsMWIdnoG9OwZa+oaIafmbDonqck1UCmq+/zcUi2aaZ97N9QE6TqpTM+n36EO40HGh64hU/375zxtjx7WTyQ==" crossorigin="anonymous" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.1/maplibre-gl.min.js" integrity="sha512-Ktl9Zvfa9ZNMY92eXRPU5/bEglvxKBLdiVPIyBJ5ubyCkggk64Kdl7AhiDc00p70+OxDzbj5TryToLw82/yb+A==" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/deck.gl@9.4.2/dist.min.js" integrity="sha384-oJyBrWbHADg6XmcHj3WGQzUa7uBMe9iAcQAUngbIjH/RrtPGtAkvid7x/cRga7fk" crossorigin="anonymous"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" integrity="sha384-XjKyOOlGwcjNTAIQHIpgOno0Hl1YQqzUOEleOLALmuqehneUG+vnGctmUb0ZY0l8" crossorigin="anonymous"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"
+        onload="renderMathInElement(document.body, { delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }] })"></script>
+    <script type="module" src="js/main.js"></script>
+</head>
+<body>
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode">
+    <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 9.8A5.8 5.8 0 0 1 6.2 2.4a5.8 5.8 0 1 0 7.4 7.4Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+</button>
+<main>
+
+    <header class="intro">
+        <p class="eyebrow">Technical interactive report</p>
+        <h1>Estimating coal power plant CO₂ emissions from satellite imagery of cooling tower plumes</h1>
+        <p class="authors">Joshua Paolo Acilo <span class="where">(work done at TUM CREATE)</span></p>
+        <p class="lede">
+            Can a coal plant's <b>cooling-tower plume</b>, seen by satellite, serve as a proxy for how hard the plant runs, and so for its CO₂ emissions? A running plant releases its waste heat
+            through the towers as a plume of condensed droplets, larger at higher output and gone when the plant stops. This academic study asks what <b>Sentinel-2's near- and
+            shortwave-infrared bands</b> add to the visible image in reading that plume: from one image of a tower to whether the plant is on and how hard it runs, then to its monthly
+            output and CO₂. It covers <span data-claim="n_towers">156</span> cooling towers in
+            <span data-claim="n_countries">10</span> countries (<span data-claim="n_us_plants">16</span> US and <span data-claim="n_eu_plants">21</span> European coal plants, and
+            <span data-claim="n_unmatched">17</span> towers not matched to a plant) and <span data-claim="n_images">6,118</span> images, with metered US EPA records as ground truth for the US plants. The labels are checked against those records (Section <a href="#labels">3</a>). Terms are in the
+            <a href="#glossary">glossary</a>.
+        </p>
+    </header>
+
+    <!-- 1 · The problem ------------------------------------------------------------- -->
+    <section id="problem" aria-labelledby="h-problem">
+        <h2 id="h-problem"><span class="num">1</span>The problem</h2>
+        <div class="cols">
+            <p>
+                <b>A verification gap.</b> Energy-related CO₂ hit a record 37.8 Gt in 2024, with coal its largest source <a class="cite" href="#ref-8">[8]</a>; combustion power plants
+                made about 31% of global GHG emissions in 2015–2020 <a class="cite" href="#ref-1">[1]</a>. The US and EU meter large plants hourly; most countries report late, in aggregate,
+                or not at all, and no independent, global check exists plant by plant. Climate TRACE showed one way <a class="cite" href="#ref-1">[1]</a>: image models read tower and stack
+                plumes (Landsat 8, Sentinel-2, PlanetScope), an aggregation model turns sparse readings into a 30-day capacity factor, and emission factors give CO₂.
+            </p>
+            <p>
+                This study follows Climate TRACE's stages
+                on a <b>smaller subset</b>: natural draft towers of coal plants only (no flue-gas stacks), Sentinel-2 only, capacity-factor labels for
+                <span data-claim="n_us_plants">16</span> US plants rather than every plant, and a main test on the same plants a year later, with unseen plants tested separately
+                (table below). Within that subset it tests two modelling ideas: adding the infrared bands, and learning both answers in one <b>multitask</b> network.
+            </p>
+        </div>
+        <p class="lede" style="margin: 0 0 12px"><b>Question.</b> Can satellite imagery enable facility-level emissions verification at scale?</p>
+        <div class="rq">
+            <article><b>IDEA 1</b><p>Cooling-tower plumes as a proxy signal: whether a plume is there says the plant runs; its size says how hard.</p></article>
+            <article><b>IDEA 2</b><p>Use Sentinel-2's infrared bands. Near- and shortwave-infrared see what the eye does not: how bright a plume really is, and whether it is water.</p></article>
+            <article><b>IDEA 3</b><p>Learn both answers in one network. On/off labels exist for every tower, capacity factor only for US plants; a shared encoder lets the scarce capacity-factor labels borrow features learnt from all of them.</p></article>
+        </div>
+        <figure class="chart-fig">
+            <figcaption><b>Example chips by plant state</b><span class="muted">Sentinel-2 chips from four plants, 640 m across, true colour; border blue for on, orange for off. The label is the plant's state at the overpass.</span></figcaption>
+            <div class="pair" id="pair"></div>
+        </figure>
+        <div class="flow" aria-label="Pipeline">
+            <div><b>Sentinel-2 image</b>A 640 m box (64 × 64 pixels) around a cooling tower, in six bands: RGB, NIR, SWIR.</div>
+            <div><b>Sounding model</b>Stage 1. From one image: the probability the plant is on (p_on) and its capacity factor (p_cf).</div>
+            <div><b>Aggregation model</b>Stage 2. Pools a plant's soundings over 30 days into its mean capacity factor.</div>
+            <div><b>Facility generation</b>Capacity factor × nameplate capacity (MW) × hours in the period.</div>
+            <div><b>Facility emissions</b>Generation (MWh) × the plant's carbon intensity (t CO₂ per MWh).</div>
+        </div>
+        <div class="table-wrap">
+            <table class="bench wrap">
+                <caption>This study and the Climate TRACE study it follows</caption>
+                <thead><tr><th scope="col"></th><th scope="col">Climate TRACE (Couture et al., 2024) <a class="cite" href="#ref-1">[1]</a></th><th scope="col">This study</th></tr></thead>
+                <tbody>
+                    <tr><td>Plants</td><td>Natural draft towers and flue-gas stacks; trained on the US, Europe and Australia</td><td>Natural draft towers of coal plants; 156 towers in the US and 9 European countries</td></tr>
+                    <tr><td>Imagery</td><td>Landsat 8, Sentinel-2, PlanetScope</td><td>Sentinel-2 L2A only</td></tr>
+                    <tr><td>Bands into the CNN</td><td>RGB (RESISC weights) or 10 bands (BigEarthNet weights)</td><td>Red, green, blue, NIR, SWIR-1, SWIR-2</td></tr>
+                    <tr><td>Backbone</td><td>ResNet-50 (RESISC) or VGG16 (BigEarthNet); XGBoost on features</td><td>ResNet-50 self-supervised on 13-band Sentinel-2 (SSL4EO-S12, MoCo) <a class="cite" href="#ref-2">[2]</a></td></tr>
+                    <tr><td>Outputs</td><td>On/off and capacity factor, trained together (loss 2% / 98%)</td><td>The same two from one multitask network (loss 20% / 80%), the capacity-factor term skipped where there is no label</td></tr>
+                    <tr><td>Labels</td><td>On/off and capacity factor from reported generation everywhere</td><td>On/off everywhere; capacity factor only for US plants, the loss masked elsewhere</td></tr>
+                    <tr><td>Validation</td><td>Unseen plants: four folds of 1° grid cells</td><td>Main test: the same plants, a later year (2020); unseen plants by cross-fitting (Section <a href="#retrain">8</a>)</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 2 · Data ------------------------------------------------------------------------ -->
+    <section id="towers" aria-labelledby="h-towers">
+        <h2 id="h-towers"><span class="num">2</span>Towers, overpasses and labels</h2>
+        <div class="cols">
+            <p>
+                The images and on/off labels come from a public dataset assembled for a Climate Change AI tutorial <a class="cite" href="#ref-3">[3]</a> from Google's geospatial classification sample:
+                coordinates of natural draft cooling towers and, for each Sentinel-2 overpass from <span data-claim="year_min">2016</span> to <span data-claim="year_max">2021</span>,
+                whether the plant was generating (<span data-claim="share_on">83.9%</span> “on”). Each image is a 64 × 64 chip, 640 m at 10 m per pixel. Where two tiles overlap, one overpass
+                yields two chips: <span data-claim="n_images">6,118</span> images are <span data-claim="n_soundings">4,864</span> distinct soundings (tower and time).
+            </p>
+            <p>
+                For the US, towers were matched to EPA facilities, and each overpass to the facility's metered gross load in the <b>Clean Air Markets Program Data</b> (CAMPD) <a class="cite" href="#ref-4">[4]</a>.
+                That gives a capacity factor, the share of maximum output at that hour, for <span data-claim="n_cf_labels">1,268</span> images of
+                <span data-claim="n_us_plants">16</span> plants; European plants have only on/off. Click a plant to see its chips.
+            </p>
+        </div>
+        <div class="panel map-panel">
+            <div class="toolbar">
+                <span class="jump" role="group" aria-label="Jump to">
+                    <button class="btn" type="button" data-jump="us">United States</button>
+                    <button class="btn" type="button" data-jump="eu">Europe</button>
+                    <button class="btn" type="button" data-jump="all">Both</button>
+                </span>
+                <span class="jump" role="group" aria-label="Sample a chip" id="tw-sample">
+                    <span class="muted" style="font-size:13px;align-self:center">Sample a plume:</span>
+                    <button class="btn" type="button" data-sample="1" aria-pressed="true">On</button>
+                    <button class="btn" type="button" data-sample="0" aria-pressed="false">Off</button>
+                </span>
+                <span class="spacer"></span>
+                <span class="checks">
+                    <label><input type="checkbox" id="tw-sat" /> Sentinel-2 basemap</label>
+                    <label><input type="checkbox" id="tw-towers" checked /> Towers</label>
+                </span>
+            </div>
+            <div class="map-wrap">
+                <div class="map" id="tw-map"><div class="map-legend" id="tw-legend"></div></div>
+                <aside class="map-side" id="tw-side" aria-live="polite"><p class="hint">Click a plant. Circle size is the number of usable images.</p></aside>
+            </div>
+            <p class="map-note">Basemap © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Sentinel-2 basemap: Sentinel-2 cloudless 2020 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020), CC BY-NC-SA 4.0. Chips: contain modified Copernicus Sentinel data (2016–2021).</p>
+        </div>
+
+        <h3 class="sub">Dataset overview</h3>
+        <div class="table-wrap">
+            <table class="bench wrap">
+                <caption>What each stage learns from</caption>
+                <thead><tr><th scope="col"></th><th scope="col">Stage 1: classification</th><th scope="col">Stage 1: regression</th><th scope="col">Stage 2: aggregation</th></tr></thead>
+                <tbody>
+                    <tr><td>Samples</td><td><span data-claim="n_images">6,118</span> images (<span data-claim="n_kept">6,068</span> after filters)</td><td><span data-claim="n_reg_pub">1,266</span> labelled images (naive labels)</td><td><span data-claim="s2_n">535</span> plant windows</td></tr>
+                    <tr><td>Facilities</td><td>US and Europe, all 156 towers</td><td>US only, 16 plants</td><td>US only, 16 plants</td></tr>
+                    <tr><td>Target</td><td>Plant on or off at the overpass</td><td>Capacity factor at the overpass, [0, 1]</td><td>30-day mean capacity factor, [0, 1]</td></tr>
+                    <tr><td>Source</td><td>Google geospatial ML sample, via CCAI <a class="cite" href="#ref-3">[3]</a></td><td>US EPA CAMPD hourly gross load <a class="cite" href="#ref-4">[4]</a></td><td>US EPA CAMPD</td></tr>
+                    <tr><td>Evaluation</td><td colspan="2">Temporal split: test set = 2020</td><td>Leave one plant out (Jan 2017 to Dec 2020)</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3 class="sub">Filtering and data split</h3>
+        <p class="caption-line">Quality filters, applied in order, leave the <span data-claim="n_kept">6,068</span> images used for training and evaluation (green bar). The faded last bar is not a filter: it is the share of those images that also have NIR and SWIR.</p>
+        <div class="funnel" id="funnel"></div>
+        <div class="cols" style="margin-top: 20px">
+            <p>
+                <b>The split.</b> Every image from <span data-claim="test_year">2020</span> is test. Earlier images are split by tower, 80% train and 20% validation, with overlapping towers kept together:
+                <span data-claim="n_train">3,673</span> train, <span data-claim="n_val">528</span> validation and <span data-claim="n_test">1,867</span> test images. Test plants are training plants a year later,
+                so this measures tracking <i>known</i> plants through time; unseen plants, the case a global monitor faces, are tested in Section <a href="#retrain">8</a>.
+            </p>
+            <p>
+                <b>2020 was not a typical year.</b> US coal fell with the pandemic and cheap gas: the 16 plants' mean capacity factor at overpasses is
+                <span data-claim="cf_train_mean">0.68</span> in the training years and <span data-claim="cf_test_mean">0.56</span> in 2020 (corrected labels). A model that leans on the past overestimates 2020.
+            </p>
+        </div>
+    </section>
+
+    <!-- 3 · Ground truth --------------------------------------------------------------- -->
+    <section id="labels" aria-labelledby="h-labels">
+        <h2 id="h-labels"><span class="num">3</span>Capacity-factor labels</h2>
+        <div class="cols">
+            <div>
+                <p>
+                    A plant with nameplate capacity \(C\) producing \(P_h\) megawatts in hour \(h\) runs at capacity factor \(\mathrm{CF}_h\). An image's regression label is \(\mathrm{CF}_h\) at the
+                    overpass hour; the stage-2 target is its mean over the 30 days up to and including the overpass day.
+                </p>
+            </div>
+            <div class="eq-block">
+                \[ \mathrm{CF}_h = \min\!\left(1, \frac{P_h}{C}\right) \]
+                <p class="eq-note">\(P_h\): gross load from CAMPD; \(C\): nameplate in MW. Three pitfalls below concern \(C\), \(h\) and the window.</p>
+            </div>
+        </div>
+        <div class="cols">
+            <p>
+                <b>1 · Capacity.</b> Climate TRACE's <code>capacity_sum_distinct</code> is the sum of every <i>distinct</i> capacity a plant listed over time, which counts a
+                plant that changed size two or more times over: Seminole is entered at <span data-claim="cap_seminole_pub">5,939</span> MW against an EPA nameplate of
+                <span data-claim="cap_seminole_epa">1,429</span> MW, so labels built on it are <span data-claim="cap_seminole_ratio">4.2</span> times too low. <span data-claim="n_cap_bad">3</span> of the
+                16 plants are off by more than 50%; with the EPA nameplate, the mean label moves from <span data-claim="label_mean_pub">0.52</span> to <span data-claim="label_mean_cor">0.59</span>.
+            </p>
+            <p>
+                <b>2 · Hour.</b> Overpass times are UTC; CAMPD hours are the plant's <i>local standard time</i>. Matching the UTC hour (about 16:00) reads the load five or six hours after the
+                overpass (about 10:30 local). The right hour moves a label by <span data-claim="hour_shift_mae">0.056</span> on average and by more than 0.1 for
+                <span data-claim="hour_shift_share">20%</span> of images. <b>3 · Window.</b> The last 30 <i>rows</i> of a table with missing days can span months;
+                the target averages 30 calendar days of CAMPD daily totals (2019–2020; earlier targets are rescaled by the capacity ratio).
+            </p>
+        </div>
+        <div class="table-wrap">
+            <table class="bench" id="cap-table"><caption>Capacity behind each plant's labels: Climate TRACE's, and the EPA nameplate</caption></table>
+        </div>
+        <figure class="chart-fig">
+            <figcaption><b>Capacity-factor labels per US plant</b><span class="muted">Each plant's image labels, naive and corrected: box from the 25th to the 75th percentile, line at the median, whiskers to the 5th and 95th.
+                Labels are capped at 1, so a plant at or above nameplate output stacks there (Mountaineer almost always). Sorted by naive median.</span></figcaption>
+            <div class="legend" id="box-legend"></div>
+            <div class="chart" id="box-chart"></div>
+        </figure>
+        <p class="caption"><b>Naive labels</b> fall into all three pitfalls. They are kept for comparison: the champion (Section <a href="#stage1">5</a>) is trained on them, and Section <a href="#retrain">8</a>
+            retrains it on corrected labels. Rescaled daily capacity factors agree with CAMPD's own daily totals (r = <span data-claim="daily_r">0.999</span> over <span data-claim="daily_days">5,339</span> plant-days).</p>
+    </section>
+
+    <!-- 4 · Pixels ---------------------------------------------------------------------- -->
+    <section id="pixels" aria-labelledby="h-pixels">
+        <h2 id="h-pixels"><span class="num">4</span>Spectral bands and pixel encoding</h2>
+        <div class="cols">
+            <p>
+                A plume is not water vapour, which is invisible, but droplets condensed from it. Droplets scatter sunlight almost equally across visible and near-infrared (NIR)
+                wavelengths, so a thick plume is bright and white, like a cloud. Beyond about 1.4 µm liquid water absorbs, so the same plume is darker in the shortwave infrared (SWIR) than in
+                NIR. Bare ground and roofs do the opposite; vegetation is dark in red and bright in NIR.
+            </p>
+            <p>
+                Sentinel-2 records <b>surface reflectance</b>: the share of sunlight a surface sends back, from 0 to about 1, in each band.
+            </p>
+        </div>
+
+        <div class="table-wrap">
+            <table class="bench wrap">
+                <caption>The six bands, and what each responds to at a cooling tower</caption>
+                <thead><tr><th scope="col">Band</th><th scope="col">Wavelength</th><th scope="col">Pixel</th><th scope="col">Often read as</th><th scope="col">What it measures here</th></tr></thead>
+                <tbody>
+                    <tr><td>B4, B3, B2 (RGB)</td><td>665, 560, 490 nm</td><td>10&nbsp;m</td><td>Scene context, plume shape</td><td>The same; but the TCI clips at ρ = 0.25, so all dense plumes look equally white</td></tr>
+                    <tr><td>B8 (NIR)</td><td>842 nm</td><td>10&nbsp;m</td><td>Water vapour absorption</td><td>Scattering by droplets: plumes, clouds and vegetation are bright, and plume brightness is kept up to ρ = 1. (Water vapour absorbs near 945 nm, band B9, which is not used.)</td></tr>
+                    <tr><td>B11 (SWIR-1)</td><td>1,610 nm</td><td>20&nbsp;m</td><td>Thermal signature</td><td>Reflected sunlight. Liquid water absorbs, so droplets are darker than in NIR while soil and roofs are brighter. Not heat (below).</td></tr>
+                    <tr><td>B12 (SWIR-2)</td><td>2,190 nm</td><td>20&nbsp;m</td><td>Direct combustion heat</td><td>The same, with stronger water absorption. Not heat either.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="caption">The infrared bands earn their place for a different reason than often given: they keep the brightness RGB clips, and tell water from bright ground.</p>
+
+        <h3 class="sub">Encoding of the RGB and infrared bands</h3>
+        <div class="cols">
+            <div>
+                <p>
+                    The six channels arrive as 8-bit images made two different ways. RGB comes from the <b>true-colour image</b> (TCI) Sentinel-2 ships for display, which <b>saturates at
+                    reflectance 0.25</b>: anything brighter is stored as pure white. NIR and SWIR were read from the full-precision bands and stay linear up to 1 (chart below).
+                </p>
+            </div>
+            <p>
+                    Plumes are brighter than 0.25: <span data-claim="plume_sat">81%</span> of plume-like pixels are clipped in RGB, and at clipped pixels NIR reads a median
+                    reflectance of <span data-claim="nir_at_sat">0.34</span> (90th percentile <span data-claim="nir_at_sat_p90">0.57</span>). What separates a dense plume from a thin one survives only in
+                    the infrared. The champion is fed raw 8-bit values; the retrained model (Section <a href="#retrain">8</a>) uses reflectance, the pretrained weights' scale.
+            </p>
+        </div>
+        <figure class="chart-fig">
+            <figcaption><b>How each half codes reflectance</b><span class="muted">Stored 8-bit value against surface reflectance. The shaded band is where NIR puts the pixels that RGB clips (10th to 90th percentile).</span></figcaption>
+            <div class="legend" id="tf-legend"></div>
+            <div class="chart" id="tf-chart"></div>
+        </figure>
+
+        <h3 class="sub">Chip explorer</h3>
+        <div class="explainer">
+            <div>
+                <div class="toolbar" style="margin: 0 0 6px">
+                    <span class="seg" role="radiogroup" aria-label="Composite" id="lab-mode">
+                        <button role="radio" data-mode="tci" aria-checked="true">True colour</button>
+                        <button role="radio" data-mode="nir" aria-checked="false">NIR false colour</button>
+                        <button role="radio" data-mode="swir" aria-checked="false">SWIR</button>
+                        <button role="radio" data-mode="ndwi" aria-checked="false">NIR − SWIR-1</button>
+                    </span>
+                    <label class="checks"><input type="checkbox" id="lab-mask" checked /> Plume rule</label>
+                </div>
+                <canvas class="chip chip-big" id="lab-canvas" width="384" height="384" aria-label="Selected chip"></canvas>
+                <div class="toolbar" style="margin: 8px 0 0">
+                    <span class="seg" role="radiogroup" aria-label="Show chips" id="lab-filter">
+                        <button role="radio" data-f="1" aria-checked="true">Plume on</button>
+                        <button role="radio" data-f="0" aria-checked="false">Plume off</button>
+                    </span>
+                </div>
+                <div class="chip-strip" id="lab-strip"></div>
+                <p class="chip-meta" id="lab-meta"></p>
+            </div>
+            <div>
+                <div class="rule-box">
+                    <p><b>A pixel is plume-like if it is</b></p>
+                    <ul>
+                        <li><b>bright</b>: mean visible reflectance at least <i>a</i>;</li>
+                        <li><b>white</b>: red, green and blue within a fraction <i>w</i> of each other;</li>
+                        <li><b>wet</b>: at least <i>s</i> darker in SWIR-1 than in NIR.</li>
+                    </ul>
+                    <p class="note">The dashed square is the 52 × 52 crop the model sees.</p>
+                </div>
+                <div class="sliders" id="lab-sliders"></div>
+                <div class="readouts" id="lab-readouts"></div>
+                <p class="note" id="lab-note"></p>
+                <div class="side-sec" style="margin-top:14px">Same chip in four spectral views</div>
+                <div class="fourviews" id="lab-views"></div>
+                <p class="note">Each band stretched from its 2nd to 98th percentile. Plumes are bright in NIR and fade in SWIR; roofs and soil do the opposite.</p>
+            </div>
+        </div>
+        <figure class="chart-fig">
+            <figcaption><b>Mean spectra</b><span class="muted">Average reflectance of plume-like and other pixels, in chips labelled on and off. Plumes hit the 0.25 ceiling in visible
+                light, are far brighter in NIR, then dim into SWIR as water absorbs it. Other pixels do not dim.</span></figcaption>
+            <div class="legend" id="sp-legend"></div>
+            <div class="chart" id="sp-chart"></div>
+        </figure>
+        <p class="caption">The rule alone is a weak detector: plume-like pixels are three times as common in on chips (<span data-claim="plume_frac_on">6.8%</span> of the crop against
+            <span data-claim="plume_frac_off">2.3%</span>), but running plants often show no plume on warm, dry days, and white roofs pass the rule.</p>
+        <p class="highlight">For the model, the infrared half carries what RGB cannot: how dense a plume is (NIR) and whether it is water (the drop into SWIR).
+            Without these bands, on/off mAP falls from <span data-claim="re_map">0.925</span> to <span data-claim="rgb_map">0.860</span> (Section <a href="#retrain">8</a>).</p>
+
+        <h3 class="sub">Thermal emission in the SWIR bands</h3>
+        <div class="cols">
+            <p>
+                B11 and B12 are often read as heat. They measure reflected sunlight: a surface's own glow (Planck's law) only matches it above about
+                <span data-claim="cross_b11">651</span> K in B11 and <span data-claim="cross_b12">496</span> K in B12. A plume is near 300–330 K, where its glow is about
+                <span data-claim="ratio_320">0.07%</span> of the reflected light in B12. Gas flares would show; cooling towers do not.
+            </p>
+        </div>
+        <div class="explainer">
+            <figure class="chart-fig" style="margin: 0">
+                <figcaption><b>Emitted against reflected radiance</b><span class="muted">How much a surface glows as it heats (curves, log scale), against the sunlight it reflects (flat lines). Where they cross, heat starts to show.</span></figcaption>
+                <div class="legend" id="pl-legend"></div>
+                <div class="chart" id="pl-chart"></div>
+            </figure>
+            <div>
+                <div class="sliders" id="pl-sliders"></div>
+                <div class="readouts" id="pl-readouts"></div>
+                <p class="note" id="pl-note"></p>
+            </div>
+        </div>
+        <p class="highlight">For the model, SWIR is a water signal, not a heat signal: it shows how much plume a plant makes, not how hot it runs.</p>
+
+        <h3 class="sub">Co-registration of the RGB and infrared chips</h3>
+        <div class="cols">
+            <p>
+                The RGB and infrared chips come from two processing chains. An alignment check on <span data-claim="reg_n">1,500</span> chips finds red and NIR a median
+                <span data-claim="reg_med">0.31</span> pixels apart, and <span data-claim="reg_1px">20%</span> of chips off by more than a pixel; SWIR-1 and SWIR-2, produced together, differ by
+                <span data-claim="reg_ctrl">0.05</span>.
+            </p>
+            <p>
+                A plume is hundreds of metres across and a pixel 10 m, so this matters little for a CNN that looks at the whole chip; it would matter for a pixel-level index mixing the two halves.
+            </p>
+        </div>
+    </section>
+
+    <!-- 5 · Stage 1 ------------------------------------------------------------------------ -->
+    <section id="stage1" aria-labelledby="h-stage1">
+        <h2 id="h-stage1"><span class="num">5</span>Stage 1: the sounding model</h2>
+        <div class="cols">
+            <p>
+                The <b>champion</b>, the best of three candidates (a small CNN on RGB, a frozen pretrained ResNet-50 with a linear probe, and this network fine-tuned), is a ResNet-50 pretrained on millions of unlabelled Sentinel-2 patches (SSL4EO-S12 <a class="cite" href="#ref-2">[2]</a>), so it starts out knowing what
+                satellite scenes look like. It is fine-tuned on the 52 × 52 crop
+                with two small output heads: the probability the plant is on, and its capacity factor.
+            </p>
+            <p>
+                Both heads learn at once from one loss: 20% on/off error and 80% capacity-factor error (Climate TRACE used 2% and 98% <a class="cite" href="#ref-1">[1]</a>). The shared encoder
+                is what suits the uneven labels: every image teaches on/off, but only the <span data-claim="n_cf_labels">1,268</span> US images with a metered load have a capacity factor, so the
+                capacity-factor head reads features shaped by all <span data-claim="n_towers">156</span> towers. Images without a capacity factor skip that term of the loss.
+            </p>
+        </div>
+
+        <figure class="chart-fig">
+            <figcaption><b>Multitask architecture</b><span class="muted">One pretrained encoder, fine-tuned end to end. Both heads read the same 2,048 features, and one weighted loss trains heads and encoder together.</span></figcaption>
+            <div class="mtl" aria-label="Model architecture">
+                <div class="mtl-box"><b>Sentinel-2 chip</b><span>Six bands: B4, B3, B2, B8 at 10 m; B11, B12 at 20 m, resampled to 10 m</span><span>64 × 64 pixels, centre crop 52 × 52 (520 m)</span><small>champion: 8-bit values; retraining: reflectance</small></div>
+                <div class="mtl-box enc"><b>Shared pretrained encoder</b><span>First convolution: the 13-band pretrained kernel, keeping the six bands' slices</span><span>ResNet-50, four residual stages, 23.5M parameters</span><span>Global average pool → 2,048 features</span><small>SSL4EO-S12 weights (MoCo) <a class="cite" href="#ref-2">[2]</a></small></div>
+                <div class="mtl-heads">
+                    <div class="mtl-box head"><b>On/off head</b><span>Linear, 2,048 → 1, sigmoid</span><span>p_on, between 0 and 1</span><small>every image, US and Europe</small></div>
+                    <div class="mtl-box head"><b>Capacity-factor head</b><span>Linear, 2,048 → 1, clipped to [0, 1]</span><span>p_cf</span><small>US images with a metered load</small></div>
+                </div>
+                <div class="mtl-box loss"><b>Joint loss</b><span>0.2 × class-weighted cross-entropy (on/off)</span><span>+ 0.8 × Huber, δ = 0.1 (capacity factor)</span><small>Huber term skipped where there is no capacity factor</small></div>
+            </div>
+            <p class="note">On/off uses a class-weighted cross-entropy because only one image in six is “off”. Capacity factor uses a Huber loss, which treats large errors gently, because the labels pile up
+                at full load (<span data-claim="cf_full_share">34%</span> of labelled overpasses at 0.9 or more).</p>
+            <p class="note"><b>Training.</b> AdamW, learning rate 10⁻⁴ (cut tenfold after five flat epochs), weight decay 10⁻⁴; batches of 32; early stopping on validation loss
+                (patience 20), keeping the best epoch's weights; no augmentation. The champion was trained on an NVIDIA Tesla T4.</p>
+        </figure>
+
+        <h3 class="sub">Batch-averaged and pooled metrics</h3>
+        <div class="cols">
+            <p>
+                A common shortcut scores each batch of 32 test images separately and averages the batch scores. That is not the score of the test set. R² is hit hardest: it compares each
+                batch with its own mean, so a batch of near-identical labels can score −100. On the champion's test predictions, recomputing that
+                batch-averaged score over <span data-claim="logged_shuffles">300</span> random batch orders gives RMSE <span data-claim="logged_rmse">0.246</span> and a median R² of
+                <span data-claim="logged_r2">−0.10</span> (95% of orders between <span data-claim="logged_r2_lo">−14.4</span> and <span data-claim="logged_r2_hi">0.20</span>).
+                Pooled over the same rows: RMSE <span data-claim="pooled_rmse">0.257</span> and R² <span data-claim="pooled_r2">+0.39</span>.
+            </p>
+            <p>
+                Batch-averaged RMSE also flatters the model: averaging square roots of per-batch errors gives a smaller number than the RMSE of the whole set. And overlapping tiles give
+                some soundings two chips, which would count them twice.
+                Every score below is pooled over <span data-claim="n_test_soundings">1,351</span> test soundings, one per tower and overpass.
+            </p>
+        </div>
+        <div class="explainer">
+            <figure class="chart-fig" style="margin: 0">
+                <figcaption><b>Batch-averaged metrics by batch size</b><span class="muted">Batch-averaged RMSE and median R² (compressed below 0) of the champion's test predictions, 60 shuffles per batch size, computed in your browser. Dashed: pooled.</span></figcaption>
+                <div class="legend" id="bt-legend"></div>
+                <div class="chart" id="bt-chart"></div>
+            </figure>
+            <div>
+                <div class="sliders" id="bt-sliders"></div>
+                <div class="readouts" id="bt-readouts"></div>
+                <p class="note">At a batch of the whole test set, the average is the pooled value.</p>
+            </div>
+        </div>
+
+        <h3 class="sub">Baseline comparison</h3>
+        <div class="cols">
+            <p>
+                Three references, fitted on the training years only: a <b>constant</b> (training share of “on”, training mean capacity factor); each <b>tower's history</b> (its on-rate, its
+                plant's mean capacity factor); and a <b>spectral model</b>, gradient-boosted trees on nine physical chip features (brightness, saturation, whiteness, NIR − SWIR-1, …), like
+                Climate TRACE's XGBoost.
+            </p>
+            <p>
+                The champion's classifier is clearly better than all three: balanced accuracy <span data-claim="c_bal">0.881</span> against <span data-claim="h_bal">0.615</span> for history and
+                <span data-claim="s_bal">0.760</span> for the spectral model. Its capacity factor is not: RMSE <span data-claim="c_rmse">0.272</span> against <span data-claim="h_rmse">0.281</span>
+                for each plant's past mean; resampling plants, the difference runs from <span data-claim="diff_lo">−0.046</span> to <span data-claim="diff_hi">+0.044</span>.
+                On the naive labels, the image adds nothing measurable to knowing which plant it is.
+            </p>
+        </div>
+        <div class="table-wrap">
+            <table class="bench" id="s1-table"><caption>Stage 1 on the 2020 test soundings (naive labels, pooled)</caption></table>
+        </div>
+        <p class="caption">AP: average precision for “on”, whose chance level is the share on (<span data-claim="share_on_test">78.3%</span>). mAP averages AP over both classes, chance 0.5; it is the number
+            Climate TRACE reports (Sentinel-2, natural draft towers: <span data-claim="ct_map">0.959</span> CNN, 0.932 XGBoost, RMSE 0.203 and 0.210, on unseen plants); the champion's is <span data-claim="c_map">0.911</span>, on known plants. Brackets: 95% plant-level bootstrap intervals.</p>
+
+        <div class="two-up">
+            <figure class="chart-fig">
+                <figcaption><b>Classification threshold</b><span class="muted">The champion's test soundings. The table's balanced accuracy uses 0.5.</span></figcaption>
+                <div class="sliders" id="th-sliders"></div>
+                <div class="cm" id="th-cm"></div>
+                <div class="readouts" id="th-readouts"></div>
+            </figure>
+            <figure class="chart-fig">
+                <figcaption><b>Predicted against metered capacity factor</b><span class="muted">Test soundings of the 16 US plants (naive labels). Pick a model.</span></figcaption>
+                <div class="toolbar" style="margin: 0 0 4px">
+                    <span class="seg" role="radiogroup" aria-label="Model" id="sc-model">
+                        <button role="radio" data-m="champion" aria-checked="true">Champion</button>
+                        <button role="radio" data-m="history" aria-checked="false">Plant history</button>
+                        <button role="radio" data-m="spectral" aria-checked="false">Spectral</button>
+                    </span>
+                </div>
+                <div class="chart" id="sc-chart"></div>
+            </figure>
+        </div>
+        <figure class="chart-fig">
+            <figcaption><b>Sample predictions</b><span class="muted">2020 chips with the champion's outputs; border is the label (blue on, orange off). Top: correct “on” calls. Bottom: correct “off” calls, a miss and a false alarm.</span></figcaption>
+            <div class="samples" id="samples"></div>
+        </figure>
+    </section>
+
+    <!-- 6 · Stage 2 ------------------------------------------------------------------------ -->
+    <section id="stage2" aria-labelledby="h-stage2">
+        <h2 id="h-stage2"><span class="num">6</span>Stage 2: the aggregation model</h2>
+        <div class="cols">
+            <p>
+                Sentinel-2 passes every five days at best, and clouds and filters remove most passes: a plant's 30-day window holds <span data-claim="obs_mean">1.7</span> usable soundings on average
+                (at most <span data-claim="obs_max">5</span>). Stage 2 summarises each window in ten features: the mean and spread of the
+                predicted capacity factor, a mean that weights confident soundings more, the mean on-probability, the capacity factor given “on”, cloud cover, the number of soundings and towers,
+                and the month.
+            </p>
+            <p>
+                A Lasso, a linear regression that switches off unhelpful features, maps these to the plant's 30-day mean capacity factor. Each plant is predicted by a model trained on the
+                other 15, and every number in this section is scored that way.
+            </p>
+        </div>
+        <div class="cols">
+            <p>
+                <b>All windows.</b> Over 2017–2020 the Lasso reaches RMSE <span data-claim="s2_pub">0.2049</span> against <span data-claim="s2_pub_mean">0.276</span> for the training plants' mean
+                (<span data-claim="s2_nested">0.206</span> with its penalty tuned inside each fold). But most of those windows draw on stage-1 predictions for stage 1's <i>own training images</i>,
+                where the champion fits far better than on new ones (RMSE <span data-claim="train_rmse">0.134</span>, R² <span data-claim="train_r2">0.81</span>).
+            </p>
+            <p>
+                <b>Out of sample.</b> On 2020 only, where every stage-1 prediction is a test prediction and no window reaches back into 2019, the Lasso scores
+                <span data-claim="s2_oos_pub">0.193</span> on the naive targets (R² <span data-claim="s2_oos_pub_r2">0.38</span>) and <span data-claim="s2_oos_cor">0.191</span> on the corrected ones
+                (R² <span data-claim="s2_oos_cor_r2">0.47</span>), against <span data-claim="s2_oos_raw">0.243</span> for the window's plain mean prediction: the leak does not inflate the all-window
+                score. But stage 1 saw these plants in 2017–2019; on cross-fitted predictions, stage 2 scores <span data-claim="s2_cf">0.264</span>, no better than the training mean
+                (Section <a href="#retrain">8</a>).
+            </p>
+        </div>
+        <div class="table-wrap">
+            <table class="bench" id="s2-table"><caption>Stage 2, leave-one-plant-out (RMSE of the 30-day capacity factor)</caption></table>
+        </div>
+
+        <h3 class="sub">Model family comparison</h3>
+        <div class="cols">
+            <p>
+                Six model families, each tuned by nested leave-one-plant-out, converge: <span data-claim="fam_pub_lo">0.205</span> to <span data-claim="fam_pub_hi">0.221</span>
+                over all windows.
+            </p>
+            <p>
+                Out of sample on corrected targets: <span data-claim="fam_oos_lo">0.177</span> to <span data-claim="fam_oos_hi">0.191</span>. Kernel ridge is lowest, but all plant-bootstrap
+                intervals overlap; with 16 plants no family can be told apart.
+            </p>
+        </div>
+        <figure class="chart-fig">
+            <figcaption><b>Stage 2 by model family</b><span class="muted">RMSE of the 30-day capacity factor, leave one plant out; whiskers are 95% plant-bootstrap intervals.</span></figcaption>
+            <div class="toolbar" style="margin: 0 0 4px">
+                <span class="seg" role="radiogroup" aria-label="Variant" id="fam-variant">
+                    <button role="radio" data-v="published" aria-checked="true">All windows, 2017–2020</button>
+                    <button role="radio" data-v="oos_2020_corrected" aria-checked="false">Out of sample 2020, corrected</button>
+                </span>
+            </div>
+            <div class="chart" id="fam-chart"></div>
+        </figure>
+
+        <h3 class="sub">Plant time series, 2017–2020</h3>
+        <p class="caption-line">Metered daily and 30-day capacity factor (corrected), the champion's prediction at each sounding, and stage-2 estimates: out of sample in 2020, and, as an unseen plant, cross-fitted for 2017–2020. Hover an estimate to see its window.</p>
+        <div class="panel">
+            <div class="toolbar">
+                <label class="field">Plant <select id="tl-plant" aria-label="Plant"></select></label>
+                <span class="spacer"></span>
+                <span class="checks">
+                    <label><input type="checkbox" id="tl-on" checked /> Soundings labelled on</label>
+                    <label><input type="checkbox" id="tl-off" checked /> Soundings labelled off</label>
+                    <label><input type="checkbox" id="tl-s2" checked /> Stage-2 estimates</label>
+                    <label><input type="checkbox" id="tl-cf" /> As an unseen plant</label>
+                </span>
+            </div>
+            <div class="legend" id="tl-legend"></div>
+            <div class="chart" id="tl-chart"></div>
+            <p class="note" id="tl-note"></p>
+        </div>
+    </section>
+
+    <!-- 7 · CO2 ------------------------------------------------------------------------------- -->
+    <section id="co2" aria-labelledby="h-co2">
+        <h2 id="h-co2"><span class="num">7</span>Emissions estimation</h2>
+        <div class="cols">
+            <p>
+                Emissions are generation times carbon intensity, taken per plant from its 2019 CAMPD record (<span data-claim="int_min">0.84</span> to <span data-claim="int_max">1.04</span>
+                t/MWh), so the only satellite-derived term is the capacity factor. Without a record, Climate TRACE uses factors by region, fuel and technology <a class="cite" href="#ref-1">[1]</a>.
+            </p>
+            <div class="eq-block">
+                \[ \text{CO}_2 = \text{capacity factor} \times \text{capacity} \times \text{hours} \times \text{intensity} \]
+                <p class="eq-note">Capacity factor from stage 2; capacity: EPA nameplate; hours: 720 for 30 days, 8,784 for 2020; intensity: 2019, per plant. With the true capacity factor, the 2019 intensity alone misses reported CO₂ by a median <span data-claim="e_int_only">3.9%</span>.</p>
+            </div>
+        </div>
+        <div class="cols">
+            <p>
+                Over <span data-claim="e_windows">120</span> out-of-sample windows in 2020, the 30-day estimate misses reported CO₂ by a median <span data-claim="e_window_err">26%</span>. Errors partly cancel: summed over
+                the 16 plants, 2020 emissions are estimated at <span data-claim="e_fleet_est">118.2</span> Mt against <span data-claim="e_fleet_rep">106.3</span> Mt reported
+                (<span data-claim="e_fleet_err">+11.3%</span>), but single plants are off by a median <span data-claim="e_plant_err">43%</span>, worst for plants that barely ran.
+            </p>
+            <div>
+                <div class="toolbar" style="margin: 0 0 6px"><label class="field">Plant <select id="co2-plant" aria-label="Plant"></select></label></div>
+                <div class="sliders" id="co2-sliders"></div>
+                <div class="readouts" id="co2-readouts"></div>
+            </div>
+        </div>
+        <figure class="chart-fig">
+            <figcaption><b>2020 emissions by plant</b><span class="muted">Reported (CAMPD) against estimated from the out-of-sample stage-2 capacity factors, million tonnes CO₂.</span></figcaption>
+            <div class="legend" id="em-legend"></div>
+            <div class="chart" id="em-chart"></div>
+        </figure>
+    </section>
+
+    <!-- 8 · Retraining ----------------------------------------------------------------------- -->
+    <section id="retrain" aria-labelledby="h-retrain">
+        <h2 id="h-retrain"><span class="num">8</span>Retraining and evaluation on unseen plants</h2>
+        <div class="cols">
+            <p>
+                The champion learned from naive labels, so scoring it on corrected ones is unfair to it (RMSE <span data-claim="champ_on_cor">0.300</span>). The retraining keeps its
+                settings with three changes: corrected labels, inputs decoded to reflectance, and a class weight from training images only. It is trained on the main split, with all six
+                bands and with RGB only, and <b>cross-fitted</b>: four folds of plants (the 16 metered plants four per fold, the rest at random), each image predicted by the model that never
+                saw its plant, as in Climate TRACE's validation.
+            </p>
+            <p>
+                Cross-fitted predictions are the appropriate input to stage 2: no plant is seen by either stage, which is the case of a plant that reports nothing. All six models (two on the
+                main split, four folds) trained in 22 minutes on an Apple M3 Pro GPU.
+            </p>
+        </div>
+        <div class="table-wrap">
+            <table class="bench" id="retrain-table"><caption>Retrained models on the 2020 test soundings, corrected labels</caption></table>
+        </div>
+        <p class="caption">Known: every test plant was in training in 2016–2019. Unseen: scored by the fold model that never saw the plant. mAP chance level 0.5. Climate TRACE on unseen plants
+            (Sentinel-2, natural draft towers): mAP <span data-claim="ct_map">0.959</span>, RMSE 0.203.</p>
+
+        <h3 class="sub">Results on known plants</h3>
+        <div class="cols">
+            <p>
+                Trained on corrected labels, the champion's capacity factor improves from RMSE <span data-claim="champ_on_cor">0.300</span> to <span data-claim="re_rmse">0.275</span>
+                (R² <span data-claim="re_r2">0.19</span>), now ahead of plant history (<span data-claim="hist_rmse">0.312</span>). Resampling plants, the difference from history runs from
+                <span data-claim="re_diff_lo">−0.073</span> to <span data-claim="re_diff_hi">+0.001</span>: likely, not certain. On/off barely moves (mAP <span data-claim="re_map">0.925</span>,
+                balanced accuracy <span data-claim="re_bal">0.869</span>, interval <span data-claim="re_bal_lo">0.795</span>–<span data-claim="re_bal_hi">0.923</span>).
+            </p>
+            <p>
+                Dropping NIR and SWIR costs on/off clearly (mAP <span data-claim="rgb_map">0.860</span>, balanced accuracy <span data-claim="rgb_bal">0.823</span>) but capacity factor hardly at all
+                (<span data-claim="rgb_rmse">0.279</span>): the infrared half helps detect a running plant, as the radiometry predicts, but not yet how hard it runs.
+            </p>
+        </div>
+
+        <h3 class="sub">Results on unseen plants</h3>
+        <div class="cols">
+            <p>
+                Cross-fitted, on/off falls to mAP <span data-claim="cf_map">0.659</span> and balanced accuracy <span data-claim="cf_bal">0.680</span> in 2020
+                (<span data-claim="cf_map_all">0.628</span> over all <span data-claim="cf_n_all">4,843</span> soundings of 2016–2021). Spectral trees cross-fitted on the same folds fall the same way,
+                to <span data-claim="spcf_map">0.642</span>, so the cause is the evaluation, not the network: on known plants a model can learn what each tower usually does (tower history alone reaches
+                mAP <span data-claim="hist_map">0.827</span>). Each fold trains on about 40 of the 54 plants and unmatched towers, 12 of them metered: likely too little variety for plume features that transfer.
+            </p>
+            <p>
+                Capacity factor holds its RMSE (<span data-claim="cf_rmse">0.292</span>) but not its skill: over all years it is <span data-claim="cf_rmse_all">0.295</span> against
+                <span data-claim="const_rmse_all">0.285</span> for a constant. Stage 2 built on these predictions scores <span data-claim="s2_cf">0.264</span> (R² <span data-claim="s2_cf_r2">−0.02</span>),
+                no better than the training mean (<span data-claim="s2_cf_mean">0.270</span>), and CO₂ for the 16 plants in 2020 is off by <span data-claim="e_cf_fleet_err">+24.5%</span> in total and a
+                median <span data-claim="e_cf_plant_err">44%</span> per plant.
+            </p>
+        </div>
+        <figure class="chart-fig">
+            <figcaption><b>Validation loss by epoch</b><span class="muted">The multitask loss on each model's validation set; each model keeps its lowest (dot). All are best within five epochs; after that they fit the training plants.
+                Fold 3's validation towers are more often off (74% on, against 89% in training), and its loss rises from the first epoch.</span></figcaption>
+            <div class="legend" id="vl-legend"></div>
+            <div class="chart" id="vl-chart"></div>
+        </figure>
+    </section>
+
+    <!-- 9 · Limitations ------------------------------------------------------------------------ -->
+    <section id="limits" aria-labelledby="h-limits">
+        <h2 id="h-limits"><span class="num">9</span>Assumptions and limitations</h2>
+        <div class="table-wrap">
+            <table class="bench disclose-table">
+                <caption class="sr-only">Assumptions and limitations of the study</caption>
+                <colgroup><col style="width: 150px" /><col style="width: 180px" /><col /></colgroup>
+                <tbody>
+                    <tr><th scope="rowgroup" rowspan="5">Assumptions</th><td class="item">Plume as proxy</td><td>A visible plume means the plant is generating, and a larger plume means higher output. Plume size also depends on the weather: on warm, dry days a running plant can show little plume, and many “on” chips show none (Section <a href="#pixels">4</a>).</td></tr>
+                    <tr><td class="item">Plant-level labels</td><td>Every tower carries its plant's state at the overpass hour, although one tower may serve only some of the plant's units.</td></tr>
+                    <tr><td class="item">Capacity factor</td><td>Gross load over the EPA nameplate of the 2019 reporting year, capped at 1. A plant whose units changed between 2017 and 2020 is approximated by one capacity.</td></tr>
+                    <tr><td class="item">A month from a few mornings</td><td>A plant's 30-day mean is estimated from <span data-claim="obs_mean">1.7</span> usable soundings on average, all near 10:30 local time, so morning output stands for the whole day.</td></tr>
+                    <tr><td class="item">Carbon intensity</td><td>Each plant's 2019 tonnes of CO₂ per MWh are assumed to hold in 2020; with the true capacity factor, this alone misses reported CO₂ by a median <span data-claim="e_int_only">3.9%</span> (Section <a href="#co2">7</a>).</td></tr>
+                </tbody>
+                <tbody>
+                    <tr><th scope="rowgroup" rowspan="6">Limitations</th><td class="item">Few labelled plants</td><td>Every capacity-factor and CO₂ result rests on <span data-claim="n_us_plants">16</span> US plants, so plant-bootstrap intervals are wide, and the test year, 2020, was unusual for US coal (Section <a href="#towers">2</a>).</td></tr>
+                    <tr><td class="item">Unseen plants</td><td>On plants held out of training, on/off falls to mAP <span data-claim="cf_map">0.659</span> and stage 2 to the training mean (Section <a href="#retrain">8</a>). The stronger results describe plants with labelled history; plants that report nothing would need many more labelled plants, in more places.</td></tr>
+                    <tr><td class="item">Europe</td><td>European plants have on/off labels only. Matching them to ENTSO-E generation units proved unreliable (capacities off by up to 7×), so no European capacity factor is used.</td></tr>
+                    <tr><td class="item">Image inputs</td><td>The RGB half is clipped at reflectance 0.25, and RGB and infrared chips are misaligned by more than a pixel in a fifth of chips (Section <a href="#pixels">4</a>). Reading RGB from the full-precision bands, resampled like the infrared, would remove both.</td></tr>
+                    <tr><td class="item">Model selection</td><td>Early stopping relies on small validation sets: every model is best within five epochs, and one cross-fitting fold keeps its first-epoch weights. Each model was trained once; a validation split stratified by on-rate and repeated runs would give steadier estimates.</td></tr>
+                    <tr><td class="item">Scope and latency</td><td>Only natural draft cooling towers of coal plants are covered; flue-gas stacks, dry cooling and gas plants are not, and smaller plumes may need finer imagery (PlanetScope, about 3 m). With a five-day revisit and frequent cloud, low-latency estimates would need other imagery as well.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 10 · What it adds up to ------------------------------------------------------------------ -->
+    <section id="takeaways" aria-labelledby="h-take">
+        <h2 id="h-take"><span class="num">10</span>What it adds up to</h2>
+        <div class="cols">
+            <p>
+                A two-stage model goes from free six-band Sentinel-2 chips to plant-level CO₂. On known plants a year later, the sounding model reaches balanced accuracy
+                <span data-claim="c_bal">0.881</span>, AP <span data-claim="c_ap">0.982</span> and RMSE <span data-claim="c_rmse">0.272</span>, and the aggregation model
+                <span data-claim="s2_oos_cor">0.191</span> out of sample.
+            </p>
+            <p>
+                These hold for plants seen in training. On unseen plants, on/off falls to mAP <span data-claim="cf_map">0.659</span>, and a simple spectral
+                model falls as far: with 16 metered plants, the bottleneck is likely data, not the model.
+            </p>
+        </div>
+        <div class="brief" aria-label="Findings in brief">
+            <article>
+                <h4>Supported</h4>
+                <p>On known plants a year later: on/off from one 10 m image (balanced accuracy <span data-claim="c_bal">0.881</span>, above history), helped by infrared; a 30-day
+                    capacity factor at RMSE <span data-claim="s2_oos_cor">0.191</span>; and, with corrected labels, capacity factor ahead of plant history (<span data-claim="re_rmse">0.275</span>
+                    against <span data-claim="hist_rmse">0.312</span>).</p>
+            </article>
+            <article>
+                <h4>Not yet supported</h4>
+                <p>Unseen plants: on/off at mAP <span data-claim="cf_map">0.659</span> (Climate TRACE <span data-claim="ct_map">0.959</span>), capacity factor and stage 2 no better than an average.
+                    Even on known plants, CO₂ per plant is off by a median <span data-claim="e_plant_err">43%</span>, though the 16-plant total is within <span data-claim="e_fleet_err_abs">11%</span>.</p>
+            </article>
+            <article>
+                <h4>Strength of evidence</h4>
+                <p>Every regression number rests on 16 US plants and labels that needed three corrections; plant-bootstrap intervals are wide. The cross-fitted test is the one that speaks for
+                    plants that report nothing.</p>
+            </article>
+        </div>
+        <div class="theory">
+            <article>
+                <h4>Implication for monitoring</h4>
+                <p>For plants with labelled history, on/off detection could already flag plants reported retired that still run, and gaps in reporting. For new plants, every test here points to more labelled
+                    plants, in more places, before a bigger model.</p>
+            </article>
+            <article>
+                <h4>Role of the infrared bands</h4>
+                <p>Dropping NIR and SWIR costs on/off (mAP <span data-claim="rgb_map">0.860</span> against <span data-claim="re_map">0.925</span>) but hardly capacity factor. RGB clips plumes;
+                    infrared keeps their brightness and tells water from bright ground.</p>
+            </article>
+            <article>
+                <h4>Implication for evaluation</h4>
+                <p>Pooled metrics, deduplicated soundings, baselines that know the plant, splits that hold plants out: each changed a number here.</p>
+            </article>
+            <article>
+                <h4>Implication for labelling</h4>
+                <p>A capacity summed over time and an hour in the wrong time zone moved labels by more than the model's error. Labels should be checked against the source record.</p>
+            </article>
+        </div>
+    </section>
+
+    <!-- 11 · Glossary ------------------------------------------------------------------------------- -->
+    <section id="glossary" aria-labelledby="h-gloss">
+        <h2 id="h-gloss"><span class="num">11</span>Glossary</h2>
+        <p class="caption-line">The main terms on this page.</p>
+        <div class="table-wrap">
+            <table class="bench gloss">
+                <thead><tr><th scope="col">Term</th><th scope="col">Short for</th><th scope="col">In plain words</th></tr></thead>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Plants and power</th></tr>
+                    <tr><th scope="row">Natural draft cooling tower</th><td class="full"></td><td>The tall hourglass tower of a thermal plant. Warm water cools inside it and the moist air leaves at the top as a visible plume.</td></tr>
+                    <tr><th scope="row">Nameplate capacity</th><td class="full"></td><td>The maximum output a plant's generators are rated for, in megawatts (MW).</td></tr>
+                    <tr><th scope="row">Gross load</th><td class="full"></td><td>The electricity a plant generates in an hour, before its own use is subtracted.</td></tr>
+                    <tr><th scope="row">Capacity factor, CF</th><td class="full"></td><td>Output divided by nameplate capacity: 1 is flat out, 0 is off.</td></tr>
+                    <tr><th scope="row">GHG</th><td class="full">Greenhouse gas</td><td>A gas that traps heat in the atmosphere: CO₂, methane, nitrous oxide and others, often counted together as CO₂-equivalent.</td></tr>
+                    <tr><th scope="row">Carbon intensity</th><td class="full"></td><td>Tonnes of CO₂ emitted per megawatt-hour generated; about 1 for coal.</td></tr>
+                    <tr><th scope="row">CAMPD</th><td class="full">Clean Air Markets Program Data</td><td>The US EPA's hourly record of generation and emissions for large power plants, measured at the stack.</td></tr>
+                    <tr><th scope="row">Local standard time</th><td class="full"></td><td>Clock time without daylight saving; CAMPD reports every hour this way.</td></tr>
+                </tbody>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Satellite imagery</th></tr>
+                    <tr><th scope="row">Sentinel-2, L2A</th><td class="full">Level 2A</td><td>The EU's twin optical satellites, imaging every land surface about every five days; L2A is the product corrected to surface reflectance.</td></tr>
+                    <tr><th scope="row">Band, NIR, SWIR</th><td class="full">Near-infrared, shortwave infrared</td><td>A band is one slice of the spectrum the sensor records. NIR is just beyond red (842 nm); SWIR is further out (1,610 and 2,190 nm).</td></tr>
+                    <tr><th scope="row">Reflectance</th><td class="full"></td><td>The share of incoming sunlight a surface sends back, from 0 (black) to about 1 (fresh snow).</td></tr>
+                    <tr><th scope="row">TCI</th><td class="full">True-colour image</td><td>An 8-bit picture Sentinel-2 ships for display, made from the red, green and blue bands and clipped at reflectance 0.25.</td></tr>
+                    <tr><th scope="row">Chip, crop</th><td class="full"></td><td>A small square cut from a scene around a tower: 64 × 64 pixels (640 m); the model sees its central 52 × 52.</td></tr>
+                    <tr><th scope="row">Sounding</th><td class="full"></td><td>One satellite look at one tower: a tower and an overpass time.</td></tr>
+                    <tr><th scope="row">Planck's law</th><td class="full"></td><td>How much light a body emits at each wavelength because of its temperature.</td></tr>
+                </tbody>
+                <tbody>
+                    <tr class="group"><th colspan="3" scope="colgroup">Models and scores</th></tr>
+                    <tr><th scope="row">Naive labels</th><td class="full"></td><td>Capacity-factor labels built from Climate TRACE's capacity, the UTC hour and a row-based window; kept for comparison with the corrected ones.</td></tr>
+                    <tr><th scope="row">Champion</th><td class="full"></td><td>The best of three candidate sounding models, used throughout stages 1 and 2.</td></tr>
+                    <tr><th scope="row">ResNet-50, backbone, head</th><td class="full"></td><td>A 50-layer convolutional network. The backbone turns an image into features; each head turns them into one answer.</td></tr>
+                    <tr><th scope="row">Self-supervised pretraining, MoCo</th><td class="full">Momentum contrast</td><td>Learning features from unlabelled images by teaching the network to recognise two views of the same scene.</td></tr>
+                    <tr><th scope="row">Multitask learning, loss masking</th><td class="full"></td><td>One network trained on two answers at once; images without one label simply skip that part of the loss.</td></tr>
+                    <tr><th scope="row">Huber loss</th><td class="full"></td><td>Squared error for small mistakes, absolute error for large ones, so outliers pull less.</td></tr>
+                    <tr><th scope="row">Lasso</th><td class="full"></td><td>Linear regression with a penalty on the sum of absolute coefficients, which sets weak features to exactly zero.</td></tr>
+                    <tr><th scope="row">RMSE, R²</th><td class="full">Root mean squared error</td><td>Typical size of an error, in capacity-factor units; R² is the share of the variance explained (0: no better than the mean).</td></tr>
+                    <tr><th scope="row">AP, mAP, balanced accuracy</th><td class="full">Average precision</td><td>AP summarises precision across all thresholds; mAP averages it over both classes; balanced accuracy averages the hit rates of on and off.</td></tr>
+                    <tr><th scope="row">Pooled vs batch-averaged</th><td class="full"></td><td>Computing a score from all predictions at once, or averaging scores computed on small groups. Only the first is the score of the test set.</td></tr>
+                    <tr><th scope="row">LOOCV, nested</th><td class="full">Leave-one-out cross-validation</td><td>Train on all plants but one, test on that one, repeat. Nested: tuning choices are made inside each training set.</td></tr>
+                    <tr><th scope="row">Cross-fitting, leakage</th><td class="full"></td><td>Producing every prediction from a model that did not see that data; leakage is when evaluation data influenced training.</td></tr>
+                    <tr><th scope="row">Bootstrap by plant</th><td class="full"></td><td>Redrawing whole plants with replacement many times to see how much a score could vary.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 12 · Data ------------------------------------------------------------------------------------ -->
+    <section id="data" aria-labelledby="h-data">
+        <h2 id="h-data"><span class="num">12</span>Data</h2>
+        <p class="caption-line">Every input, where it comes from, its resolution in space and time, and how it is used. The imagery, labels and CAMPD records are openly available.</p>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th scope="col">Layer</th><th scope="col">Source</th><th scope="col">Spatial resolution</th><th scope="col">Time</th><th scope="col">Processing</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <th scope="row">RGB chips</th>
+                        <td><a href="https://sentinel.esa.int/web/sentinel/missions/sentinel-2">Sentinel-2A/2B</a> L2A true-colour image (TCI), Copernicus, ESA; cut by the Climate Change AI tutorial dataset <a class="cite" href="#ref-3">[3]</a> from Google's geospatial classification sample. Contains modified Copernicus Sentinel data (2016–2021).</td>
+                        <td>10 m (B4, B3, B2); 64 × 64 chips, 640 m</td>
+                        <td>Overpasses <span data-claim="year_min">2016</span>–<span data-claim="year_max">2021</span> (revisit about 5 days)</td>
+                        <td>8-bit, saturating at reflectance 0.25; decoded to reflectance for the retraining; the model sees the 52 × 52 centre crop</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">NIR and SWIR chips</th>
+                        <td>Sentinel-2 L2A bands B08, B11, B12 via the <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">AWS open data registry</a></td>
+                        <td>10 m (B08), 20 m (B11, B12), resampled bilinearly onto the same 64 × 64 box</td>
+                        <td>The same overpasses</td>
+                        <td>16-bit values scaled to 8-bit, linear up to reflectance 1; same crop</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Towers and on/off labels</th>
+                        <td>Climate Change AI tutorial dataset <a class="cite" href="#ref-3">[3]</a>, from Google's geospatial classification sample</td>
+                        <td>Tower points: <span data-claim="n_towers">156</span> natural draft towers in <span data-claim="n_countries">10</span> countries</td>
+                        <td>One label per image and overpass</td>
+                        <td>Quality filters keep <span data-claim="n_kept">6,068</span> of <span data-claim="n_images">6,118</span> images; US towers matched to EPA facilities</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Hourly gross load</th>
+                        <td><a href="https://campd.epa.gov/">US EPA CAMPD</a> <a class="cite" href="#ref-4">[4]</a>, hourly emissions data (public domain)</td>
+                        <td>Facility: <span data-claim="n_us_plants">16</span> US plants</td>
+                        <td>Hourly, 2017–2020, on the overpass days</td>
+                        <td>Read at the overpass hour in local standard time; capacity factor = min(1, load / nameplate)</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Daily generation and CO₂</th>
+                        <td>US EPA CAMPD daily facility totals</td>
+                        <td>Facility</td>
+                        <td>Daily; 2019–2020 used</td>
+                        <td>30-day targets over calendar days; 2019 carbon intensity per plant; 2020 reported CO₂ for comparison. Short tons converted to tonnes.</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Nameplate capacity</th>
+                        <td>US EPA CAMPD unit attributes</td>
+                        <td>Generator, summed per facility</td>
+                        <td>2019 reporting year</td>
+                        <td>The capacity behind the corrected labels and the CO₂ estimate</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Climate TRACE capacities</th>
+                        <td><a href="https://climatetrace.org/">Climate TRACE</a> power-plant table</td>
+                        <td>Plant</td>
+                        <td>Not applicable</td>
+                        <td><code>capacity_sum_distinct</code>, used only for the naive labels</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Champion predictions</th>
+                        <td>The champion (Section <a href="#stage1">5</a>), trained on naive labels</td>
+                        <td>One row per image</td>
+                        <td>Train, validation and test (2020)</td>
+                        <td>Scored pooled, per sounding; the input to stage 2</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Pretrained weights</th>
+                        <td><a href="https://github.com/zhu-xlab/SSL4EO-S12">SSL4EO-S12</a> ResNet-50, MoCo, all 13 Sentinel-2 bands <a class="cite" href="#ref-2">[2]</a>, via TorchGeo (CC BY 4.0)</td>
+                        <td>Not applicable</td>
+                        <td>Not applicable</td>
+                        <td>First layer cut to the six bands used; fine-tuned end to end</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Basemaps</th>
+                        <td>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, OpenMapTiles, OpenFreeMap; Sentinel-2 cloudless 2020 by EOX IT Services GmbH (CC BY-NC-SA 4.0)</td>
+                        <td>Map tiles</td>
+                        <td>2020 mosaic</td>
+                        <td>Display only, in Section <a href="#towers">2</a></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 13 · References ----------------------------------------------------------------------------- -->
+    <section id="references" aria-labelledby="h-refs">
+        <h2 id="h-refs"><span class="num">13</span>References</h2>
+        <ol class="refs">
+            <li id="ref-1">Couture, H. D., Alvara, M., Freeman, J., Davitt, A., Koenig, H., Rouzbeh Kargar, A., et al. (2024). Estimating carbon dioxide emissions from power plant water vapor plumes using satellite imagery and machine learning. <i>Remote Sensing</i>, 16(7), 1290. <a href="https://doi.org/10.3390/rs16071290">doi:10.3390/rs16071290</a></li>
+            <li id="ref-2">Wang, Y., Ait Ali Braham, N., Xiong, Z., Liu, C., Albrecht, C. M., &amp; Zhu, X. X. (2023). SSL4EO-S12: A large-scale multimodal, multitemporal dataset for self-supervised learning in Earth observation. <i>IEEE Geoscience and Remote Sensing Magazine</i>, 11(3), 98–106. <a href="https://doi.org/10.1109/MGRS.2023.3281651">doi:10.1109/MGRS.2023.3281651</a></li>
+            <li id="ref-3">Climate Change AI (2023). <i>AI for monitoring, reporting and verification</i>, summer school tutorial: coal power plant emissions from Sentinel-2. <a href="https://github.com/AndreCNF/ccai-ss23-ai-monitoring-tutorial">github.com/AndreCNF/ccai-ss23-ai-monitoring-tutorial</a></li>
+            <li id="ref-4">US Environmental Protection Agency. <i>Clean Air Markets Program Data</i>: hourly and daily emissions and facility attributes. <a href="https://campd.epa.gov/">campd.epa.gov</a></li>
+            <li id="ref-5">He, K., Zhang, X., Ren, S., &amp; Sun, J. (2016). Deep residual learning for image recognition. <i>Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</i>, 770–778. <a href="https://doi.org/10.1109/CVPR.2016.90">doi:10.1109/CVPR.2016.90</a></li>
+            <li id="ref-6">Drusch, M., Del Bello, U., Carlier, S., Colin, O., Fernandez, V., Gascon, F., et al. (2012). Sentinel-2: ESA's optical high-resolution mission for GMES operational services. <i>Remote Sensing of Environment</i>, 120, 25–36. <a href="https://doi.org/10.1016/j.rse.2011.11.026">doi:10.1016/j.rse.2011.11.026</a></li>
+            <li id="ref-7">Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. <i>Journal of the Royal Statistical Society: Series B (Methodological)</i>, 58(1), 267–288. <a href="https://doi.org/10.1111/j.2517-6161.1996.tb02080.x">doi:10.1111/j.2517-6161.1996.tb02080.x</a></li>
+            <li id="ref-8">International Energy Agency (2025). <i>Global Energy Review 2025</i>. IEA, Paris. <a href="https://www.iea.org/reports/global-energy-review-2025">iea.org/reports/global-energy-review-2025</a></li>
+        </ol>
+    </section>
+
+    <footer class="cols">
+        <p>
+            <b>About.</b> Independent work by <a href="https://github.com/jpacilo">@jpacilo</a>. A research exercise in reading cooling-tower plumes in Sentinel-2's visible and infrared
+            bands as a proxy for plant-level CO₂. It covers label construction, radiometry, a two-stage model with baselines, and an evaluation on unseen plants.
+        </p>
+        <p>
+            <b>Code.</b> Source on <a href="https://github.com/jpacilo/sat2emissions">GitHub</a>, released under the MIT License. The pipeline is Python (pandas, scikit-learn, PyTorch, timm).
+            This page is static HTML that draws the pipeline's exported results with D3, deck.gl and MapLibre. Tests check every number in the text against those results.
+        </p>
+        <p>
+            <b>AI Usage.</b> <a href="https://github.com/jpacilo">@jpacilo</a> built the data pipeline, trained the models and conducted the analysis. The code was consolidated, and the label checks, modelling baselines and this report
+            were added, through iterative sessions with Claude Opus 5.5, with all of the outputs reviewed and verified by the author.
+        </p>
+        <p>
+            <b>Reproducibility.</b> Every input is listed in Section <a href="#data">12</a>;
+            the steps to reproduce the results are in the repository.
+        </p>
+    </footer>
+</main>
+</body>
+</html>
