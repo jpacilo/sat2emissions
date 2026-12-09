@@ -6,19 +6,18 @@ import { css, num, pct, slider, segmented, readouts, rgb } from "./charts.js";
 
 const BANDS = 6;
 
-function loadImage(src) {
-    return new Promise((ok, fail) => {
-        const im = new Image();
-        im.onload = () => ok(im);
-        im.onerror = fail;
-        im.src = src;
-    });
+// fetch + createImageBitmap, not <img>: a host may redirect the atlases to a CDN on another
+// origin, and an <img> loaded that way taints the canvas so its pixels cannot be read.
+async function loadImage(src) {
+    const res = await fetch(src);
+    if (!res.ok) throw new Error(`${src}: HTTP ${res.status}`);
+    return createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
 }
 
 function pixels(im) {
     const c = document.createElement("canvas");
-    c.width = im.naturalWidth;
-    c.height = im.naturalHeight;
+    c.width = im.width;
+    c.height = im.height;
     const ctx = c.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(im, 0, 0);
     return ctx.getImageData(0, 0, c.width, c.height);
