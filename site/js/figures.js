@@ -82,7 +82,7 @@ function crossover(um, target) {
 export function renderPlanck(S, els) {
     const R = S.imagery.radiometry.bands;
     const bands = [["B11", R.B11, "--s1"], ["B12", R.B12, "--s2"]];
-    const st = { rho: 0.2, zen: S.imagery.radiometry.sun_zenith_deg, T: 320 };
+    const st = { rho: 0.29, zen: 38, T: 670 };  // opens just at the B11 crossover
     els.slidersEl.replaceChildren();
     slider(els.slidersEl, { label: "Reflectance ρ", sub: "of the surface", min: 0.01, max: 0.6, step: 0.01, value: st.rho, fmt: (v) => v.toFixed(2), onInput: (v) => { st.rho = v; draw(); } });
     slider(els.slidersEl, { label: "Sun zenith", sub: "degrees from overhead", min: 20, max: 75, step: 1, value: st.zen, fmt: (v) => `${v}°`, onInput: (v) => { st.zen = v; draw(); } });
