@@ -134,11 +134,11 @@ Sentinel data (2016–2021).
 
 ## AI usage
 
-[@jpacilo](https://github.com/jpacilo) formulated the problem, built the data pipeline, trained
-the models and conducted the analysis. The code was consolidated, data engineering was
-streamlined, and the label checks, modelling baselines and the interactive report were added,
-through iterative sessions with Claude Opus 5.5, with all of the outputs reviewed and verified
-by the author.
+[@jpacilo](https://github.com/jpacilo) formulated the problem patterned after Climate TRACE,
+built the data pipeline, trained the models and conducted the analysis. The code was
+consolidated, data pipeline was streamlined, modelling baselines were extended, and the
+interactive report was added, through iterative sessions with Claude Opus 5.5, with all of the
+outputs reviewed and verified by the author.
 
 ## License
 
