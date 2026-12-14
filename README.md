@@ -137,7 +137,7 @@ Sentinel data (2016–2021).
 [@jpacilo](https://github.com/jpacilo) formulated the problem patterned after Climate TRACE,
 built the data pipeline, trained the models and conducted the analysis. The code was
 consolidated, data pipeline was streamlined, modelling baselines were extended, and the
-interactive report was added, through iterative sessions with Claude Opus 5.5, with all of the
+interactive report was added, through sessions with Claude Opus 5.5, with all of the
 outputs reviewed and verified by the author.
 
 ## License
